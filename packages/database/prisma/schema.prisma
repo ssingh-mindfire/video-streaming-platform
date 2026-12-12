@@ -1,0 +1,108 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum VideoStatus {
+  UPLOADING
+  UPLOADED
+  QUEUED
+  PROCESSING
+  COMPLETE
+  FAILED
+  DELETING
+  DELETED
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum RenditionType {
+  HLS
+  MP4
+}
+
+model Video {
+  id              String      @id @default(uuid()) @db.Uuid
+  title           String
+  originalName    String      @map("original_name")
+  originalKey     String      @unique @map("original_key")
+  mimeType        String      @map("mime_type")
+  sizeBytes       BigInt      @map("size_bytes")
+  durationSeconds Float?      @map("duration_seconds")
+  width           Int?
+  height          Int?
+  status          VideoStatus @default(UPLOADING)
+  errorMessage    String?     @map("error_message")
+
+  renditions VideoRendition[]
+  jobs       ProcessingJob[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("videos")
+}
+
+model VideoRendition {
+  id         String        @id @default(uuid()) @db.Uuid
+  videoId    String        @map("video_id") @db.Uuid
+  type       RenditionType
+  resolution String?
+  objectKey  String        @unique @map("object_key")
+  mimeType   String        @map("mime_type")
+  sizeBytes  BigInt?       @map("size_bytes")
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([videoId])
+  @@map("video_renditions")
+}
+
+model ProcessingJob {
+  id           String           @id @default(uuid()) @db.Uuid
+  videoId      String           @map("video_id") @db.Uuid
+  status       ProcessingStatus @default(PENDING)
+  attempts     Int              @default(0)
+  maxAttempts  Int              @default(3) @map("max_attempts")
+  availableAt  DateTime         @default(now()) @map("available_at") @db.Timestamptz(3)
+  lockedAt     DateTime?        @map("locked_at") @db.Timestamptz(3)
+  errorMessage String?          @map("error_message")
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, availableAt])
+  @@index([videoId])
+  @@map("processing_jobs")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  aggregateId String    @map("aggregate_id") @db.Uuid
+  eventType   String    @map("event_type")
+  payload     Json
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([publishedAt, createdAt])
+  @@index([aggregateId])
+  @@map("outbox_events")
+}

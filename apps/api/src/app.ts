@@ -1,6 +1,7 @@
 import express from 'express';
 import { prisma } from './config/database.js';
-
+import videoRoutes from './modules/videos/video-routes.js';
+import { errorHandler } from './middlewares/error-handler.js';
 const app = express();
 
 app.use(express.json());
@@ -40,5 +41,9 @@ app.get('/api/ready', async (_req, res) => {
     });
   }
 });
+
+app.use('/api/videos', videoRoutes);
+
+app.use(errorHandler);
 
 export default app;

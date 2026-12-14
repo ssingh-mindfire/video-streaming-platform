@@ -2,9 +2,16 @@ import express from 'express';
 import { prisma } from './config/database.js';
 import videoRoutes from './modules/videos/video-routes.js';
 import { errorHandler } from './middlewares/error-handler.js';
+import { responseMiddleware } from './common/http/response.js';
+import { httpLogger } from './middlewares/http-logger.js';
+import { logger } from './config/logger.js';
+
 const app = express();
 
 app.use(express.json());
+app.use(httpLogger);
+
+app.use(responseMiddleware);
 
 // Liveness check: confirms the API process is running.
 app.get('/api/health', (_req, res) => {
@@ -29,8 +36,7 @@ app.get('/api/ready', async (_req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('Readiness check failed:', error);
-
+    logger.error({ err: error }, 'Readiness check failed');
     res.status(503).json({
       status: 'not_ready',
       service: 'video-streaming-api',

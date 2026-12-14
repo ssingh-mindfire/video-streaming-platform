@@ -23,6 +23,7 @@ export const videoRepository = {
         originalName: true,
         status: true,
         createdAt: true,
+        sizeBytes: true,
       },
     });
   },

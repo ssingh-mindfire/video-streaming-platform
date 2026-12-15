@@ -17,6 +17,20 @@ services:
       timeout: 5s
       retries: 5
 
+  postgres-test-init:
+    image: postgres:17
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_TEST_DB: ${POSTGRES_TEST_DB:-video_platform_test}
+    entrypoint: ['/bin/sh', '/scripts/init-test-database.sh']
+    volumes:
+      - ./postgres/init-test-database.sh:/scripts/init-test-database.sh:ro
+
   redis:
     image: redis:7-alpine
     container_name: video-redis
@@ -38,16 +52,35 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_TEST_VHOST: ${RABBITMQ_TEST_VHOST}
     ports:
       - '5672:5672'
       - '15672:15672'
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+      - ./rabbitmq/init-test-vhost.sh:/scripts/init-test-vhost.sh:ro
     healthcheck:
       test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
       interval: 15s
       timeout: 10s
       retries: 5
+
+  rabbitmq-test-init:
+    image: rabbitmq:4-management
+    container_name: video-rabbitmq-test-init
+    restart: 'no'
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_TEST_VHOST: ${RABBITMQ_TEST_VHOST}
+    entrypoint: ['/bin/sh', '/scripts/init-test-vhost.sh']
+    volumes:
+      - ./rabbitmq/init-test-vhost.sh:/scripts/init-test-vhost.sh:ro
 
   minio:
     image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z
@@ -84,6 +117,7 @@ services:
       AWS_EC2_METADATA_DISABLED: 'true'
       S3_ENDPOINT: http://minio:9000
       S3_BUCKET: ${S3_BUCKET}
+      S3_TEST_BUCKET: ${S3_TEST_BUCKET}
     volumes:
       - ./silo/init-bucket.sh:/scripts/init-bucket.sh:ro
 

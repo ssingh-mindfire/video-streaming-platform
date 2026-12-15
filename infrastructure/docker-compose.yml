@@ -62,6 +62,30 @@ services:
       - '9001:9001'
     volumes:
       - minio_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  silo-init:
+    image: public.ecr.aws/aws-cli/aws-cli:2.43.7
+    container_name: video-silo-init
+    restart: 'no'
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint: ['/bin/sh', '/scripts/init-bucket.sh']
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      AWS_EC2_METADATA_DISABLED: 'true'
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET}
+    volumes:
+      - ./silo/init-bucket.sh:/scripts/init-bucket.sh:ro
 
 volumes:
   postgres_data:

@@ -1,20 +1,34 @@
 import type { ErrorRequestHandler } from 'express';
-import { AppError } from '../errors/app-error.js';
 import { ZodError } from 'zod';
+import { AppError } from '../errors/app-error.js';
+import type { IApiErrorResponseDTO } from '../common/http/response-types.js';
+import { logger } from '../config/logger.js';
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _next) => {
+  let statusCode = 500;
+
+  let response: IApiErrorResponseDTO = {
+    success: false,
+    error: {
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'An unexpected error occurred',
+    },
+  };
+
   if (error instanceof AppError) {
-    return res.status(error.statusCode).json({
+    statusCode = error.statusCode;
+
+    response = {
       success: false,
       error: {
         code: error.code,
         message: error.message,
       },
-    });
-  }
+    };
+  } else if (error instanceof ZodError) {
+    statusCode = 400;
 
-  if (error instanceof ZodError) {
-    return res.status(400).json({
+    response = {
       success: false,
       error: {
         code: 'VALIDATION_ERROR',
@@ -24,17 +38,17 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
           message: issue.message,
         })),
       },
-    });
+    };
+  } else {
+    logger.error(
+      {
+        err: error,
+        method: req.method,
+        url: req.originalUrl,
+      },
+      'Unhandled application error',
+    );
   }
 
-  // Log the complete error internally, but don't expose it to clients.
-  console.error('Unhandled application error:', error);
-
-  return res.status(500).json({
-    success: false,
-    error: {
-      code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred',
-    },
-  });
+  return res.status(statusCode).json(response);
 };

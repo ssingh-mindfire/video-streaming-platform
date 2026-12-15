@@ -9,10 +9,13 @@ export async function createVideoController(req: Request, res: Response) {
 
   const video = await createVideo(input);
 
-  return res.status(201).json({
-    message: 'Video record created successfully',
-    data: video,
-  });
+  return res.created(
+    {
+      ...video,
+      sizeBytes: video.sizeBytes.toString(),
+    },
+    'Video created successfully',
+  );
 }
 
 export async function createUploadUrlController(req: Request, res: Response) {
@@ -20,10 +23,7 @@ export async function createUploadUrlController(req: Request, res: Response) {
 
   const result = await createVideoUploadUrl(id);
 
-  return res.status(200).json({
-    message: 'Upload URL generated successfully',
-    data: result,
-  });
+  return res.ok(result, 'Upload URL generated successfully');
 }
 
 export async function completeVideoUploadController(req: Request, res: Response) {
@@ -31,12 +31,11 @@ export async function completeVideoUploadController(req: Request, res: Response)
 
   const video = await completeVideoUpload(id);
 
-  return res.status(200).json({
-    success: true,
-    message: 'Video upload completed successfully',
-    data: {
+  return res.ok(
+    {
       ...video,
       sizeBytes: video.sizeBytes.toString(),
     },
-  });
+    'Video upload completed successfully',
+  );
 }

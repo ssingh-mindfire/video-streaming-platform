@@ -20,6 +20,13 @@ export default tseslint.config(
   },
 
   {
+    files: ['infrastructure/**/*.mjs'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: {
       globals: globals.browser,

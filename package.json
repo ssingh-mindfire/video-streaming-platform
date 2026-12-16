@@ -23,9 +23,13 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
+    "db:migrate:test": "npm run prisma:migrate:deploy:test --workspace=@video-platform/database",
+    "db:migrate:status:test": "npm run prisma:migrate:status:test --workspace=@video-platform/database",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "prepare": "husky"
+    "prepare": "husky",
+    "infra:test:up": "node infrastructure/scripts/test-up.mjs",
+    "infra:down": "docker compose --env-file .env -f infrastructure/docker-compose.yml down"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

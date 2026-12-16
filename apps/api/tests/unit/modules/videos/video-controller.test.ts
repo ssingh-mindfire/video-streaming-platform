@@ -40,6 +40,17 @@ const response = {
   ok: mockOk,
 } as unknown as Response;
 
+const USER_ID = '550e8400-e29b-41d4-a716-446655440001';
+
+const mockRequest = {
+  body: {},
+  params: {},
+  user: {
+    id: USER_ID,
+    role: 'USER',
+  },
+};
+
 describe('videoController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -57,12 +68,13 @@ describe('videoController', () => {
       mockCreateVideo.mockResolvedValue(videoFixture);
 
       const request = {
+        ...mockRequest,
         body: validInput,
       } as Request;
 
       await createVideoController(request, response);
 
-      expect(mockCreateVideo).toHaveBeenCalledWith(validInput);
+      expect(mockCreateVideo).toHaveBeenCalledWith(validInput, USER_ID);
 
       expect(mockCreated).toHaveBeenCalledWith(
         {
@@ -77,6 +89,7 @@ describe('videoController', () => {
       mockCreateVideo.mockResolvedValue(videoFixture);
 
       const request = {
+        ...mockRequest,
         body: validInput,
       } as Request;
 
@@ -92,6 +105,7 @@ describe('videoController', () => {
 
     it('should reject invalid request body', async () => {
       const request = {
+        ...mockRequest,
         body: {
           ...validInput,
           title: '',
@@ -110,6 +124,7 @@ describe('videoController', () => {
       mockCreateVideo.mockRejectedValue(serviceError);
 
       const request = {
+        ...mockRequest,
         body: validInput,
       } as Request;
 
@@ -117,6 +132,21 @@ describe('videoController', () => {
         'Video creation failed',
       );
 
+      expect(mockCreated).not.toHaveBeenCalled();
+    });
+
+    it('should reject requests without an authenticated user', async () => {
+      const request = {
+        body: validInput,
+        params: {},
+      } as Request;
+
+      await expect(createVideoController(request, response)).rejects.toMatchObject({
+        statusCode: 401,
+        code: 'UNAUTHORIZED',
+      });
+
+      expect(mockCreateVideo).not.toHaveBeenCalled();
       expect(mockCreated).not.toHaveBeenCalled();
     });
   });
@@ -137,6 +167,7 @@ describe('videoController', () => {
       mockCreateVideoUploadUrl.mockResolvedValue(uploadUrlResult);
 
       const request = {
+        ...mockRequest,
         params: {
           id: VIDEO_ID,
         },
@@ -144,13 +175,14 @@ describe('videoController', () => {
 
       await createUploadUrlController(request, response);
 
-      expect(mockCreateVideoUploadUrl).toHaveBeenCalledWith(VIDEO_ID);
+      expect(mockCreateVideoUploadUrl).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
 
       expect(mockOk).toHaveBeenCalledWith(uploadUrlResult, 'Upload URL generated successfully');
     });
 
     it('should reject an invalid video ID', async () => {
       const request = {
+        ...mockRequest,
         params: {
           id: 'invalid-id',
         },
@@ -166,6 +198,7 @@ describe('videoController', () => {
       mockCreateVideoUploadUrl.mockRejectedValue(new Error('Upload URL generation failed'));
 
       const request = {
+        ...mockRequest,
         params: {
           id: VIDEO_ID,
         },
@@ -175,6 +208,22 @@ describe('videoController', () => {
         'Upload URL generation failed',
       );
 
+      expect(mockOk).not.toHaveBeenCalled();
+    });
+
+    it('should reject requests without an authenticated user', async () => {
+      const request = {
+        params: {
+          id: VIDEO_ID,
+        },
+      } as unknown as Request;
+
+      await expect(createUploadUrlController(request, response)).rejects.toMatchObject({
+        statusCode: 401,
+        code: 'UNAUTHORIZED',
+      });
+
+      expect(mockCreateVideoUploadUrl).not.toHaveBeenCalled();
       expect(mockOk).not.toHaveBeenCalled();
     });
   });
@@ -189,6 +238,7 @@ describe('videoController', () => {
       mockCompleteVideoUpload.mockResolvedValue(uploadedVideo);
 
       const request = {
+        ...mockRequest,
         params: {
           id: VIDEO_ID,
         },
@@ -196,7 +246,7 @@ describe('videoController', () => {
 
       await completeVideoUploadController(request, response);
 
-      expect(mockCompleteVideoUpload).toHaveBeenCalledWith(VIDEO_ID);
+      expect(mockCompleteVideoUpload).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
 
       expect(mockOk).toHaveBeenCalledWith(
         {
@@ -211,6 +261,7 @@ describe('videoController', () => {
       mockCompleteVideoUpload.mockResolvedValue(uploadedVideo);
 
       const request = {
+        ...mockRequest,
         params: {
           id: VIDEO_ID,
         },
@@ -228,6 +279,7 @@ describe('videoController', () => {
 
     it('should reject an invalid video ID', async () => {
       const request = {
+        ...mockRequest,
         params: {
           id: 'invalid-id',
         },
@@ -243,6 +295,7 @@ describe('videoController', () => {
       mockCompleteVideoUpload.mockRejectedValue(new Error('Video completion failed'));
 
       const request = {
+        ...mockRequest,
         params: {
           id: VIDEO_ID,
         },
@@ -252,6 +305,22 @@ describe('videoController', () => {
         'Video completion failed',
       );
 
+      expect(mockOk).not.toHaveBeenCalled();
+    });
+
+    it('should reject requests without an authenticated user', async () => {
+      const request = {
+        params: {
+          id: VIDEO_ID,
+        },
+      } as unknown as Request;
+
+      await expect(completeVideoUploadController(request, response)).rejects.toMatchObject({
+        statusCode: 401,
+        code: 'UNAUTHORIZED',
+      });
+
+      expect(mockCompleteVideoUpload).not.toHaveBeenCalled();
       expect(mockOk).not.toHaveBeenCalled();
     });
   });

@@ -47,65 +47,75 @@ export async function createVideoUploadUrl(videoId: string, userId: string) {
 }
 
 export async function completeVideoUpload(videoId: string, userId: string) {
-  const video = await videoRepository.findById(videoId, userId);
+  let video = await videoRepository.findById(videoId, userId);
 
   if (!video) {
     throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');
   }
 
-  // Idempotency
+  // Step 1: Verify the uploaded object before marking it UPLOADED.
+  if (video.status === 'UPLOADING') {
+    const metadata = await getObjectMetadata(video.originalKey);
+
+    if (!metadata) {
+      throw new AppError('Uploaded object not found', 409, 'UPLOADED_OBJECT_NOT_FOUND');
+    }
+
+    if (metadata.contentLength === undefined) {
+      throw new AppError(
+        'Uploaded object size is unavailable',
+        422,
+        'UPLOADED_OBJECT_SIZE_UNAVAILABLE',
+      );
+    }
+
+    if (BigInt(metadata.contentLength) !== video.sizeBytes) {
+      throw new AppError('Uploaded file size does not match', 422, 'UPLOADED_OBJECT_SIZE_MISMATCH');
+    }
+
+    if (
+      !metadata.contentType ||
+      metadata.contentType.toLowerCase() !== video.mimeType.toLowerCase()
+    ) {
+      throw new AppError(
+        'Uploaded file content type does not match',
+        422,
+        'UPLOADED_OBJECT_CONTENT_TYPE_MISMATCH',
+      );
+    }
+
+    const updateResult = await videoRepository.markUploadedIfUploading(videoId, userId);
+
+    video = await videoRepository.findById(videoId, userId);
+
+    if (!video) {
+      throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');
+    }
+
+    if (updateResult.count === 0 && video.status === 'UPLOADING') {
+      throw new AppError('Video completion failed', 409, 'VIDEO_COMPLETION_FAILED');
+    }
+  }
+
+  // Step 2: Schedule processing only after upload verification.
   if (video.status === 'UPLOADED') {
+    const queuedVideo = await videoRepository.queueForProcessing(videoId, userId);
+
+    if (!queuedVideo) {
+      throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');
+    }
+
+    return queuedVideo;
+  }
+
+  // Idempotency: processing has already been scheduled or finished.
+  if (['QUEUED', 'PROCESSING', 'COMPLETE', 'FAILED'].includes(video.status)) {
     return video;
   }
 
-  if (video.status !== 'UPLOADING') {
-    throw new AppError(
-      'Video is not available for completion',
-      409,
-      'VIDEO_NOT_AVAILABLE_FOR_COMPLETION',
-    );
-  }
-
-  const metadata = await getObjectMetadata(video.originalKey);
-
-  if (!metadata) {
-    throw new AppError('Uploaded object not found', 409, 'UPLOADED_OBJECT_NOT_FOUND');
-  }
-
-  if (metadata.contentLength === undefined) {
-    throw new AppError(
-      'Uploaded object size is unavailable',
-      422,
-      'UPLOADED_OBJECT_SIZE_UNAVAILABLE',
-    );
-  }
-
-  if (BigInt(metadata.contentLength) !== video.sizeBytes) {
-    throw new AppError('Uploaded file size does not match', 422, 'UPLOADED_OBJECT_SIZE_MISMATCH');
-  }
-
-  if (
-    !metadata.contentType ||
-    metadata.contentType.toLowerCase() !== video.mimeType.toLowerCase()
-  ) {
-    throw new AppError(
-      'Uploaded file content type does not match',
-      422,
-      'UPLOADED_OBJECT_CONTENT_TYPE_MISMATCH',
-    );
-  }
-
-  await videoRepository.markUploadedIfUploading(videoId, userId);
-
-  const updatedVideo = await videoRepository.findById(videoId, userId);
-
-  if (!updatedVideo) {
-    throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');
-  }
-
-  if (updatedVideo.status !== 'UPLOADED') {
-    throw new AppError('Video completion failed', 409, 'VIDEO_COMPLETION_FAILED');
-  }
-
-  return updatedVideo;
+  throw new AppError(
+    'Video is not available for completion',
+    409,
+    'VIDEO_NOT_AVAILABLE_FOR_COMPLETION',
+  );
 }

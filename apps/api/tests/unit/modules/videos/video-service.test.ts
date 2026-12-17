@@ -6,12 +6,14 @@ const {
   mockMarkUploadedIfUploading,
   mockGenerateUploadUrl,
   mockGetObjectMetadata,
+  mockQueueForProcessing,
 } = vi.hoisted(() => ({
   mockCreate: vi.fn(),
   mockFindById: vi.fn(),
   mockMarkUploadedIfUploading: vi.fn(),
   mockGenerateUploadUrl: vi.fn(),
   mockGetObjectMetadata: vi.fn(),
+  mockQueueForProcessing: vi.fn(),
 }));
 
 vi.mock('../../../../src/modules/videos/video-repository.js', () => ({
@@ -19,6 +21,7 @@ vi.mock('../../../../src/modules/videos/video-repository.js', () => ({
     create: mockCreate,
     findById: mockFindById,
     markUploadedIfUploading: mockMarkUploadedIfUploading,
+    queueForProcessing: mockQueueForProcessing,
   },
 }));
 
@@ -48,6 +51,11 @@ const videoFixture = {
   status: 'UPLOADING',
 };
 
+const queuedVideoFixture = {
+  ...videoFixture,
+  status: 'QUEUED',
+};
+
 const uploadedVideoFixture = {
   ...videoFixture,
   status: 'UPLOADED',
@@ -62,6 +70,7 @@ const validMetadata = {
 describe('videoService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockQueueForProcessing.mockReset();
   });
 
   describe('createVideo', () => {
@@ -147,13 +156,14 @@ describe('videoService', () => {
 
       mockGetObjectMetadata.mockResolvedValue(validMetadata);
       mockMarkUploadedIfUploading.mockResolvedValue({ count: 1 });
+      mockQueueForProcessing.mockResolvedValue(queuedVideoFixture);
 
       const result = await completeVideoUpload(VIDEO_ID, USER_ID);
 
       expect(mockMarkUploadedIfUploading).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
       expect(mockFindById).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
       expect(mockFindById).toHaveBeenCalledTimes(2);
-      expect(result).toEqual(uploadedVideoFixture);
+      expect(result).toEqual(queuedVideoFixture);
     });
 
     it('should throw VIDEO_NOT_FOUND when the video does not exist', async () => {
@@ -168,30 +178,32 @@ describe('videoService', () => {
       expect(mockGetObjectMetadata).not.toHaveBeenCalled();
     });
 
-    it('should return the existing video when it is already UPLOADED', async () => {
+    it('should queue the video when it is already UPLOADED', async () => {
       mockFindById.mockResolvedValue(uploadedVideoFixture);
+      mockQueueForProcessing.mockResolvedValue(queuedVideoFixture);
 
       const result = await completeVideoUpload(VIDEO_ID, USER_ID);
 
-      expect(result).toEqual(uploadedVideoFixture);
+      expect(result).toEqual(queuedVideoFixture);
       expect(mockGetObjectMetadata).not.toHaveBeenCalled();
       expect(mockMarkUploadedIfUploading).not.toHaveBeenCalled();
+      expect(mockQueueForProcessing).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
       expect(mockFindById).toHaveBeenCalledOnce();
     });
 
-    it('should throw VIDEO_NOT_AVAILABLE_FOR_COMPLETION for an invalid status', async () => {
-      mockFindById.mockResolvedValue({
+    it('should return the existing video when it is already PROCESSING', async () => {
+      const processingVideo = {
         ...videoFixture,
         status: 'PROCESSING',
-      });
+      };
 
-      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
-        message: 'Video is not available for completion',
-        statusCode: 409,
-        code: 'VIDEO_NOT_AVAILABLE_FOR_COMPLETION',
-      });
+      mockFindById.mockResolvedValue(processingVideo);
 
+      const result = await completeVideoUpload(VIDEO_ID, USER_ID);
+
+      expect(result).toEqual(processingVideo);
       expect(mockGetObjectMetadata).not.toHaveBeenCalled();
+      expect(mockQueueForProcessing).not.toHaveBeenCalled();
     });
 
     it('should throw UPLOADED_OBJECT_NOT_FOUND when the object does not exist', async () => {
@@ -267,11 +279,13 @@ describe('videoService', () => {
       });
 
       mockMarkUploadedIfUploading.mockResolvedValue({ count: 1 });
+      mockQueueForProcessing.mockResolvedValue(queuedVideoFixture);
 
       const result = await completeVideoUpload(VIDEO_ID, USER_ID);
 
-      expect(result).toEqual(uploadedVideoFixture);
+      expect(result).toEqual(queuedVideoFixture);
       expect(mockMarkUploadedIfUploading).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
+      expect(mockQueueForProcessing).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
     });
 
     it('should throw VIDEO_NOT_FOUND when the video disappears after updating', async () => {

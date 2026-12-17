@@ -337,14 +337,14 @@ describe('POST /api/videos/:id/complete', () => {
       message: 'Video upload completed successfully',
       data: {
         id: video.id,
-        status: 'UPLOADED',
+        status: 'QUEUED',
         sizeBytes: '1024',
       },
     });
 
     const savedVideo = await findTestVideo(video.id);
 
-    expect(savedVideo?.status).toBe('UPLOADED');
+    expect(savedVideo?.status).toBe('QUEUED');
   });
 
   it('should reject an invalid video ID', async () => {
@@ -464,7 +464,7 @@ describe('POST /api/videos/:id/complete', () => {
       success: true,
       data: {
         id: video.id,
-        status: 'UPLOADED',
+        status: 'QUEUED',
         sizeBytes: '1024',
       },
     });
@@ -493,7 +493,7 @@ describe('POST /api/videos/:id/complete', () => {
       success: true,
       data: {
         id: video.id,
-        status: 'UPLOADED',
+        status: 'QUEUED',
         sizeBytes: '1024',
       },
     });
@@ -502,14 +502,14 @@ describe('POST /api/videos/:id/complete', () => {
       success: true,
       data: {
         id: video.id,
-        status: 'UPLOADED',
+        status: 'QUEUED',
         sizeBytes: '1024',
       },
     });
 
     const savedVideo = await findTestVideo(video.id);
 
-    expect(savedVideo?.status).toBe('UPLOADED');
+    expect(savedVideo?.status).toBe('QUEUED');
   });
 
   it('should return 404 when another user tries to complete the video upload', async () => {

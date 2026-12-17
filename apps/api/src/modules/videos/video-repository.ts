@@ -55,4 +55,80 @@ export const videoRepository = {
       },
     });
   },
+
+  async queueForProcessing(id: string, userId: string) {
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.video.updateMany({
+        where: {
+          id,
+          userId,
+          status: 'UPLOADED',
+        },
+        data: {
+          status: 'QUEUED',
+        },
+      });
+
+      // Another request may already have queued this video.
+      if (result.count === 0) {
+        const existingVideo = await tx.video.findFirst({
+          where: {
+            id,
+            userId,
+          },
+        });
+
+        if (!existingVideo) {
+          return null;
+        }
+
+        if (['QUEUED', 'PROCESSING', 'COMPLETE', 'FAILED'].includes(existingVideo.status)) {
+          return existingVideo;
+        }
+
+        throw new Error(`Cannot queue video with status: ${existingVideo.status}`);
+      }
+
+      // Find the latest processing run for this video.
+      const latestJob = await tx.processingJob.findFirst({
+        where: {
+          videoId: id,
+        },
+        orderBy: {
+          runNumber: 'desc',
+        },
+        select: {
+          runNumber: true,
+        },
+      });
+
+      const nextRunNumber = (latestJob?.runNumber ?? 0) + 1;
+
+      const job = await tx.processingJob.create({
+        data: {
+          videoId: id,
+          runNumber: nextRunNumber,
+          status: 'PENDING',
+        },
+      });
+
+      await tx.outboxEvent.create({
+        data: {
+          aggregateId: id,
+          eventType: 'VIDEO_PROCESSING_REQUESTED',
+          payload: {
+            videoId: id,
+            jobId: job.id,
+          },
+        },
+      });
+
+      return tx.video.findFirst({
+        where: {
+          id,
+          userId,
+        },
+      });
+    });
+  },
 };

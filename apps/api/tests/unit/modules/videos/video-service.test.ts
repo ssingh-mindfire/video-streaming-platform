@@ -34,6 +34,7 @@ import {
 } from '../../../../src/modules/videos/video-service.js';
 
 const VIDEO_ID = '550e8400-e29b-41d4-a716-446655440000';
+const USER_ID = '550e8400-e29b-41d4-a716-446655440001';
 const ORIGINAL_KEY = 'original/sample-video.mp4';
 const UPLOAD_URL = 'https://storage.example.com/upload';
 
@@ -74,13 +75,14 @@ describe('videoService', () => {
         sizeBytes: 1024,
       };
 
-      const result = await createVideo(input);
+      const result = await createVideo(input, USER_ID);
 
       expect(mockCreate).toHaveBeenCalledOnce();
 
       expect(mockCreate).toHaveBeenCalledWith({
         ...input,
         originalKey: expect.stringMatching(/^original\/.+$/),
+        userId: USER_ID,
       });
 
       expect(result).toEqual(videoFixture);
@@ -92,9 +94,9 @@ describe('videoService', () => {
       mockFindById.mockResolvedValue(videoFixture);
       mockGenerateUploadUrl.mockResolvedValue(UPLOAD_URL);
 
-      const result = await createVideoUploadUrl(VIDEO_ID);
+      const result = await createVideoUploadUrl(VIDEO_ID, USER_ID);
 
-      expect(mockFindById).toHaveBeenCalledWith(VIDEO_ID);
+      expect(mockFindById).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
 
       expect(mockGenerateUploadUrl).toHaveBeenCalledWith({
         key: ORIGINAL_KEY,
@@ -117,7 +119,7 @@ describe('videoService', () => {
     it('should throw VIDEO_NOT_FOUND when the video does not exist', async () => {
       mockFindById.mockResolvedValue(null);
 
-      await expect(createVideoUploadUrl(VIDEO_ID)).rejects.toMatchObject({
+      await expect(createVideoUploadUrl(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Video not found',
         statusCode: 404,
         code: 'VIDEO_NOT_FOUND',
@@ -129,7 +131,7 @@ describe('videoService', () => {
     it('should throw VIDEO_NOT_AVAILABLE_FOR_UPLOAD when the video is not UPLOADING', async () => {
       mockFindById.mockResolvedValue(uploadedVideoFixture);
 
-      await expect(createVideoUploadUrl(VIDEO_ID)).rejects.toMatchObject({
+      await expect(createVideoUploadUrl(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Video is not available for upload',
         statusCode: 409,
         code: 'VIDEO_NOT_AVAILABLE_FOR_UPLOAD',
@@ -146,10 +148,10 @@ describe('videoService', () => {
       mockGetObjectMetadata.mockResolvedValue(validMetadata);
       mockMarkUploadedIfUploading.mockResolvedValue({ count: 1 });
 
-      const result = await completeVideoUpload(VIDEO_ID);
+      const result = await completeVideoUpload(VIDEO_ID, USER_ID);
 
-      expect(mockGetObjectMetadata).toHaveBeenCalledWith(ORIGINAL_KEY);
-      expect(mockMarkUploadedIfUploading).toHaveBeenCalledWith(VIDEO_ID);
+      expect(mockMarkUploadedIfUploading).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
+      expect(mockFindById).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
       expect(mockFindById).toHaveBeenCalledTimes(2);
       expect(result).toEqual(uploadedVideoFixture);
     });
@@ -157,7 +159,7 @@ describe('videoService', () => {
     it('should throw VIDEO_NOT_FOUND when the video does not exist', async () => {
       mockFindById.mockResolvedValue(null);
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Video not found',
         statusCode: 404,
         code: 'VIDEO_NOT_FOUND',
@@ -169,7 +171,7 @@ describe('videoService', () => {
     it('should return the existing video when it is already UPLOADED', async () => {
       mockFindById.mockResolvedValue(uploadedVideoFixture);
 
-      const result = await completeVideoUpload(VIDEO_ID);
+      const result = await completeVideoUpload(VIDEO_ID, USER_ID);
 
       expect(result).toEqual(uploadedVideoFixture);
       expect(mockGetObjectMetadata).not.toHaveBeenCalled();
@@ -183,7 +185,7 @@ describe('videoService', () => {
         status: 'PROCESSING',
       });
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Video is not available for completion',
         statusCode: 409,
         code: 'VIDEO_NOT_AVAILABLE_FOR_COMPLETION',
@@ -196,7 +198,7 @@ describe('videoService', () => {
       mockFindById.mockResolvedValue(videoFixture);
       mockGetObjectMetadata.mockResolvedValue(null);
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Uploaded object not found',
         statusCode: 409,
         code: 'UPLOADED_OBJECT_NOT_FOUND',
@@ -213,7 +215,7 @@ describe('videoService', () => {
         contentLength: undefined,
       });
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Uploaded object size is unavailable',
         statusCode: 422,
         code: 'UPLOADED_OBJECT_SIZE_UNAVAILABLE',
@@ -230,7 +232,7 @@ describe('videoService', () => {
         contentLength: 2048,
       });
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Uploaded file size does not match',
         statusCode: 422,
         code: 'UPLOADED_OBJECT_SIZE_MISMATCH',
@@ -247,7 +249,7 @@ describe('videoService', () => {
         contentType: 'video/webm',
       });
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Uploaded file content type does not match',
         statusCode: 422,
         code: 'UPLOADED_OBJECT_CONTENT_TYPE_MISMATCH',
@@ -266,10 +268,10 @@ describe('videoService', () => {
 
       mockMarkUploadedIfUploading.mockResolvedValue({ count: 1 });
 
-      const result = await completeVideoUpload(VIDEO_ID);
+      const result = await completeVideoUpload(VIDEO_ID, USER_ID);
 
       expect(result).toEqual(uploadedVideoFixture);
-      expect(mockMarkUploadedIfUploading).toHaveBeenCalledWith(VIDEO_ID);
+      expect(mockMarkUploadedIfUploading).toHaveBeenCalledWith(VIDEO_ID, USER_ID);
     });
 
     it('should throw VIDEO_NOT_FOUND when the video disappears after updating', async () => {
@@ -278,7 +280,7 @@ describe('videoService', () => {
       mockGetObjectMetadata.mockResolvedValue(validMetadata);
       mockMarkUploadedIfUploading.mockResolvedValue({ count: 1 });
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Video not found',
         statusCode: 404,
         code: 'VIDEO_NOT_FOUND',
@@ -291,7 +293,7 @@ describe('videoService', () => {
       mockGetObjectMetadata.mockResolvedValue(validMetadata);
       mockMarkUploadedIfUploading.mockResolvedValue({ count: 0 });
 
-      await expect(completeVideoUpload(VIDEO_ID)).rejects.toMatchObject({
+      await expect(completeVideoUpload(VIDEO_ID, USER_ID)).rejects.toMatchObject({
         message: 'Video completion failed',
         statusCode: 409,
         code: 'VIDEO_COMPLETION_FAILED',

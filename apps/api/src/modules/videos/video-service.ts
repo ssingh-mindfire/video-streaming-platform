@@ -8,18 +8,19 @@ import { AppError } from '../../errors/app-error.js';
 
 const UPLOAD_URL_EXPIRY_SECONDS = 900;
 
-export const createVideo = async (data: CreateVideoInput) => {
+export const createVideo = async (data: CreateVideoInput, userId: string) => {
   // Generate the object key on the server.
   const originalKey = `original/${randomUUID()}`;
 
   return videoRepository.create({
     ...data,
     originalKey,
+    userId,
   });
 };
 
-export async function createVideoUploadUrl(videoId: string) {
-  const video = await videoRepository.findById(videoId);
+export async function createVideoUploadUrl(videoId: string, userId: string) {
+  const video = await videoRepository.findById(videoId, userId);
 
   if (!video) {
     throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');
@@ -45,8 +46,8 @@ export async function createVideoUploadUrl(videoId: string) {
   };
 }
 
-export async function completeVideoUpload(videoId: string) {
-  const video = await videoRepository.findById(videoId);
+export async function completeVideoUpload(videoId: string, userId: string) {
+  const video = await videoRepository.findById(videoId, userId);
 
   if (!video) {
     throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');
@@ -94,9 +95,9 @@ export async function completeVideoUpload(videoId: string) {
     );
   }
 
-  await videoRepository.markUploadedIfUploading(videoId);
+  await videoRepository.markUploadedIfUploading(videoId, userId);
 
-  const updatedVideo = await videoRepository.findById(videoId);
+  const updatedVideo = await videoRepository.findById(videoId, userId);
 
   if (!updatedVideo) {
     throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');

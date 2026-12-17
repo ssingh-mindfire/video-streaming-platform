@@ -1,8 +1,8 @@
 import { describe, beforeEach, it, expect, vi } from 'vitest';
 
-const { mockCreate, mockFindUnique, mockUpdateMany } = vi.hoisted(() => ({
+const { mockCreate, mockFindFirst, mockUpdateMany } = vi.hoisted(() => ({
   mockCreate: vi.fn(),
-  mockFindUnique: vi.fn(),
+  mockFindFirst: vi.fn(),
   mockUpdateMany: vi.fn(),
 }));
 
@@ -10,7 +10,7 @@ vi.mock('../../../../src/config/database.ts', () => ({
   prisma: {
     video: {
       create: mockCreate,
-      findUnique: mockFindUnique,
+      findFirst: mockFindFirst,
       updateMany: mockUpdateMany,
     },
   },
@@ -18,12 +18,16 @@ vi.mock('../../../../src/config/database.ts', () => ({
 
 import { videoRepository } from '../../../../src/modules/videos/video-repository.js';
 
+const USER_ID = '550e8400-e29b-41d4-a716-446655440001';
+const VIDEO_ID = '550e8400-e29b-41d4-a716-446655440000';
+
 const validVideoInput = {
   title: 'Sample Video',
   originalName: 'sample-video.mp4',
   originalKey: 'original/sample-video.mp4',
   mimeType: 'video/mp4',
   sizeBytes: 1024,
+  userId: USER_ID,
 };
 
 describe('videoRepository', () => {
@@ -32,9 +36,9 @@ describe('videoRepository', () => {
   });
 
   describe('createVideo', () => {
-    it('should create a video with correct data mapping', async () => {
+    it('should create a video with correct data mapping and owner', async () => {
       const createdVideo = {
-        id: '550e8400-e29b-41d4-a716-446655440000',
+        id: VIDEO_ID,
         title: validVideoInput.title,
         originalName: validVideoInput.originalName,
         status: 'UPLOADING',
@@ -54,6 +58,11 @@ describe('videoRepository', () => {
           mimeType: validVideoInput.mimeType,
           sizeBytes: BigInt(1024),
           status: 'UPLOADING',
+          user: {
+            connect: {
+              id: USER_ID,
+            },
+          },
         },
         select: {
           id: true,
@@ -84,46 +93,47 @@ describe('videoRepository', () => {
   });
 
   describe('findById', () => {
-    const videoId = '550e8400-e29b-41d4-a716-446655440000';
-
-    it('should find a video by its ID', async () => {
+    it('should find a video by ID belonging to the specified user', async () => {
       const existingVideo = {
-        id: videoId,
+        id: VIDEO_ID,
+        userId: USER_ID,
         title: 'Sample Video',
         status: 'UPLOADING',
       };
 
-      mockFindUnique.mockResolvedValue(existingVideo);
+      mockFindFirst.mockResolvedValue(existingVideo);
 
-      const result = await videoRepository.findById(videoId);
+      const result = await videoRepository.findById(VIDEO_ID, USER_ID);
 
-      expect(mockFindUnique).toHaveBeenCalledWith({
-        where: { id: videoId },
+      expect(mockFindFirst).toHaveBeenCalledWith({
+        where: {
+          id: VIDEO_ID,
+          userId: USER_ID,
+        },
       });
 
       expect(result).toEqual(existingVideo);
     });
 
-    it('should return null when the video does not exist', async () => {
-      mockFindUnique.mockResolvedValue(null);
+    it('should return null when the video does not belong to the user', async () => {
+      mockFindFirst.mockResolvedValue(null);
 
-      const result = await videoRepository.findById(videoId);
+      const result = await videoRepository.findById(VIDEO_ID, USER_ID);
 
       expect(result).toBeNull();
     });
   });
 
   describe('markUploadedIfUploading', () => {
-    const videoId = '550e8400-e29b-41d4-a716-446655440000';
-
-    it('should update video status only when its current status is UPLOADING', async () => {
+    it('should update only the specified user video when status is UPLOADING', async () => {
       mockUpdateMany.mockResolvedValue({ count: 1 });
 
-      const result = await videoRepository.markUploadedIfUploading(videoId);
+      const result = await videoRepository.markUploadedIfUploading(VIDEO_ID, USER_ID);
 
       expect(mockUpdateMany).toHaveBeenCalledWith({
         where: {
-          id: videoId,
+          id: VIDEO_ID,
+          userId: USER_ID,
           status: 'UPLOADING',
         },
         data: {
@@ -134,10 +144,10 @@ describe('videoRepository', () => {
       expect(result).toEqual({ count: 1 });
     });
 
-    it('should return count zero when no video matches the update condition', async () => {
+    it('should return count zero when no video matches the ownership and status conditions', async () => {
       mockUpdateMany.mockResolvedValue({ count: 0 });
 
-      const result = await videoRepository.markUploadedIfUploading(videoId);
+      const result = await videoRepository.markUploadedIfUploading(VIDEO_ID, USER_ID);
 
       expect(result).toEqual({ count: 0 });
     });

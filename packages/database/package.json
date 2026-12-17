@@ -18,7 +18,8 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:migrate:deploy:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate deploy",
-    "prisma:migrate:status:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate status"
+    "prisma:migrate:status:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate status",
+    "prisma:migrate:reset:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate reset --force"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

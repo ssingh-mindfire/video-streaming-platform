@@ -4,6 +4,7 @@ import type { CreateVideoInput } from './video-validation.js';
 
 interface CreateVideoRecordInput extends CreateVideoInput {
   originalKey: string;
+  userId: string;
 }
 
 export const videoRepository = {
@@ -16,6 +17,11 @@ export const videoRepository = {
         mimeType: data.mimeType,
         sizeBytes: BigInt(data.sizeBytes),
         status: 'UPLOADING',
+        user: {
+          connect: {
+            id: data.userId,
+          },
+        },
       },
       select: {
         id: true,
@@ -28,16 +34,20 @@ export const videoRepository = {
     });
   },
 
-  findById(id: string) {
-    return prisma.video.findUnique({
-      where: { id },
+  findById(id: string, userId: string) {
+    return prisma.video.findFirst({
+      where: {
+        id,
+        userId,
+      },
     });
   },
 
-  markUploadedIfUploading(id: string) {
+  markUploadedIfUploading(id: string, userId: string) {
     return prisma.video.updateMany({
       where: {
         id,
+        userId,
         status: 'UPLOADING',
       },
       data: {

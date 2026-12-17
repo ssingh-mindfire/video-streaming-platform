@@ -5,11 +5,13 @@ import { errorHandler } from './middlewares/error-handler.js';
 import { responseMiddleware } from './common/http/response.js';
 import { httpLogger } from './middlewares/http-logger.js';
 import { logger } from './config/logger.js';
-
+import authRoutes from './modules/auth/auth-routes.js';
+import cookieParser from 'cookie-parser';
 const app = express();
 
 app.use(express.json());
 app.use(httpLogger);
+app.use(cookieParser());
 
 app.use(responseMiddleware);
 
@@ -48,6 +50,7 @@ app.get('/api/ready', async (_req, res) => {
   }
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/videos', videoRoutes);
 
 app.use(errorHandler);

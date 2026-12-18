@@ -102,17 +102,24 @@ model ProcessingJob {
 }
 
 model OutboxEvent {
-  id          String    @id @default(uuid()) @db.Uuid
-  aggregateId String    @map("aggregate_id") @db.Uuid
-  eventType   String    @map("event_type")
+  id          String @id @default(uuid()) @db.Uuid
+  aggregateId String @map("aggregate_id") @db.Uuid
+  eventType   String @map("event_type")
   payload     Json
+
   publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
-  attempts    Int       @default(0)
-  lastError   String?   @map("last_error")
+
+  attempts  Int     @default(0)
+  lastError String? @map("last_error")
+
+  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz(3)
+  lockedAt    DateTime? @map("locked_at") @db.Timestamptz(3)
+  lockedBy    String?   @map("locked_by")
+  lockToken   String?   @map("lock_token") @db.Uuid
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@index([publishedAt, createdAt])
+  @@index([publishedAt, availableAt, createdAt])
   @@index([aggregateId])
   @@map("outbox_events")
 }

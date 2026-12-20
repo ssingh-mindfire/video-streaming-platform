@@ -1,5 +1,6 @@
 import type { ConfirmChannel } from 'amqplib';
 import { processOutboxBatch } from './outbox-publisher-service.js';
+import { logger } from '../config/logger.js';
 
 const POLLING_INTERVAL_MS = 5000;
 
@@ -24,5 +25,5 @@ export async function startPolling(
     }
     await sleep(POLLING_INTERVAL_MS);
   }
-  console.info('Outbox polling stopped.');
+  logger.info('Outbox polling stopped.');
 }

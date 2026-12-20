@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@video-platform/database": "*",
+    "@video-platform/logger": "*",
     "amqplib": "^2.4.4",
     "dotenv": "^18.0.10"
   },

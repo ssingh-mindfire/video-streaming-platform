@@ -86,6 +86,9 @@ jobs:
       - name: Build shared database package
         run: npm run build --workspace=@video-platform/database
 
+      - name: Build shared packages
+        run: npm run build --workspace=packages/logger
+
       - name: ESLint
         run: npm run lint
 

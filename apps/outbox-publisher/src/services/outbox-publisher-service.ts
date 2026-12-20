@@ -7,6 +7,7 @@ import {
 } from '../repositories/outbox-repository.js';
 
 import { publishToQueue } from './rabbitmq-publisher-service.js';
+import { logger } from '../config/logger.js';
 
 const BATCH_SIZE = 10;
 const LEASE_SECONDS = 60;
@@ -53,7 +54,7 @@ export async function processOutboxBatch(
       });
 
       if (!released) {
-        console.warn(`Could not release invalid event ${event.id}`);
+        logger.warn(`Could not release invalid event ${event.id}`);
       }
 
       continue;
@@ -70,7 +71,7 @@ export async function processOutboxBatch(
       });
 
       if (!released) {
-        console.warn(`Could not release failed event ${event.id}`);
+        logger.warn(`Could not release failed event ${event.id}`);
       }
 
       continue;
@@ -79,7 +80,7 @@ export async function processOutboxBatch(
     const published = await markOutboxEventPublished(event.id, event.lockToken);
 
     if (!published) {
-      console.warn(`Could not mark event ${event.id} as published`);
+      logger.warn(`Could not mark event ${event.id} as published`);
     }
   }
 }

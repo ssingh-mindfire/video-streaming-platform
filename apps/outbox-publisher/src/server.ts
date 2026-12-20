@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from './config/database.js';
 import { createRabbitMQConnections } from './config/rabbitmq.js';
 import { startPolling } from './services/polling-service.js';
+import { logger } from './config/logger.js';
 
 async function startServer(): Promise<void> {
   const publisherId = `outbox-publisher-${randomUUID()}`;
@@ -10,10 +11,10 @@ async function startServer(): Promise<void> {
 
   const { connection, channel } = await createRabbitMQConnections();
 
-  console.info(`Outbox Publisher started: ${publisherId}`);
+  logger.info(`Outbox Publisher started: ${publisherId}`);
 
   const shutdown = async (signal: string): Promise<void> => {
-    console.info(`${signal} received. Shutting down...`);
+    logger.info(`${signal} received. Shutting down...`);
 
     abortController.abort();
 
@@ -24,9 +25,9 @@ async function startServer(): Promise<void> {
       await connection.close();
       await prisma.$disconnect();
 
-      console.info('Outbox Publisher stopped.');
+      logger.info('Outbox Publisher stopped.');
     } catch (error) {
-      console.error('Error during shutdown:', error);
+      logger.error({ err: error }, 'Error during shutdown:');
       process.exitCode = 1;
     }
   };
@@ -40,7 +41,7 @@ async function startServer(): Promise<void> {
 }
 
 startServer().catch(async (error: unknown) => {
-  console.error('Failed to start Outbox Publisher:', error);
+  logger.error({ err: error }, 'Failed to start Outbox Publisher:');
   await prisma.$disconnect();
   process.exit(1);
 });

@@ -17,6 +17,7 @@
     "prisma:validate": "prisma validate",
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:migrate:status": "prisma migrate status",
     "prisma:migrate:deploy:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate deploy",
     "prisma:migrate:status:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate status",
     "prisma:migrate:reset:test": "node --env-file=../../.env.test ../../node_modules/prisma/build/index.js migrate reset --force"

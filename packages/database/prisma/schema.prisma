@@ -27,8 +27,30 @@ enum UserRole {
 enum ProcessingStatus {
   PENDING
   PROCESSING
+  RETRY_WAITING
+  CANCEL_REQUESTED
+  CANCELLED
   COMPLETED
   FAILED
+}
+
+enum ProcessingStage {
+  VALIDATING
+  EXTRACTING_METADATA
+  GENERATING_THUMBNAIL
+  TRANSCODING
+  GENERATING_HLS
+  VALIDATING_OUTPUT
+  UPLOADING
+  FINALIZING
+}
+
+enum ProcessingAttemptStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  ABANDONED
+  CANCELLED
 }
 
 enum RenditionType {
@@ -80,17 +102,43 @@ model VideoRendition {
 }
 
 model ProcessingJob {
-  id           String           @id @default(uuid()) @db.Uuid
-  videoId      String           @map("video_id") @db.Uuid
-  runNumber    Int              @default(1) @map("run_number")
-  status       ProcessingStatus @default(PENDING)
-  attempts     Int              @default(0)
-  maxAttempts  Int              @default(3) @map("max_attempts")
-  availableAt  DateTime         @default(now()) @map("available_at") @db.Timestamptz(3)
-  lockedAt     DateTime?        @map("locked_at") @db.Timestamptz(3)
-  errorMessage String?          @map("error_message")
+  id        String           @id @default(uuid()) @db.Uuid
+  videoId   String           @map("video_id") @db.Uuid
+  runNumber Int              @default(1) @map("run_number")
+  status    ProcessingStatus @default(PENDING)
 
+  // Attempt and retry management
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(3) @map("max_attempts")
+  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(3)
+
+  // Worker ownership and lease
+  workerId       String?   @map("worker_id")
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(3)
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  heartbeatAt    DateTime? @map("heartbeat_at") @db.Timestamptz(3)
+  lockToken      String?   @map("lock_token") @db.Uuid
+
+  // Processing progress
+  progress      Int              @default(0)
+  currentStage  ProcessingStage? @map("current_stage")
+  stageProgress Int              @default(0) @map("stage_progress")
+
+  // Cancellation
+  cancelRequestedAt DateTime? @map("cancel_requested_at") @db.Timestamptz(3)
+
+  // Error information
+  errorCode    String? @map("error_code")
+  errorMessage String? @map("error_message")
+
+  // Lifecycle timestamps
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  // Relationships
   video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  attemptHistory ProcessingAttempt[]
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -98,7 +146,32 @@ model ProcessingJob {
   @@unique([videoId, runNumber])
   @@index([videoId])
   @@index([status, availableAt])
+  @@index([status, leaseExpiresAt])
   @@map("processing_jobs")
+}
+
+model ProcessingAttempt {
+  id       String                  @id @default(uuid()) @db.Uuid
+  jobId    String                  @map("job_id") @db.Uuid
+  attempt  Int
+  workerId String                  @map("worker_id")
+  status   ProcessingAttemptStatus @default(RUNNING)
+
+  // Error information
+  errorCode    String? @map("error_code")
+  errorMessage String? @map("error_message")
+
+  // Lifecycle timestamps
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  // Relationship
+  job ProcessingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, attempt])
+  @@index([jobId, startedAt])
+  @@index([status, startedAt])
+  @@map("processing_attempts")
 }
 
 model OutboxEvent {

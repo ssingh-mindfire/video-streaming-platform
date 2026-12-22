@@ -21,6 +21,7 @@ export interface ClaimJob {
   workerId: string;
   lockToken: string;
   attempt: number;
+  originalKey: string;
 }
 
 export async function claimProcessingJob(input: ClaimJobInput): Promise<ClaimJob | null> {
@@ -29,10 +30,11 @@ export async function claimProcessingJob(input: ClaimJobInput): Promise<ClaimJob
   return prisma.$transaction(async (tx) => {
     // Lock only an eligible job. SKIP LOCKED prevents competing
     // workers from waiting on a job already being claimed.
-    const jobs = await tx.$queryRaw<{ id: string; attempts: number }[]>`
+    const jobs = await tx.$queryRaw<{ id: string; attempts: number; original_key: string }[]>`
       SELECT
         pj.id,
-        pj.attempts
+        pj.attempts,
+        v.original_key
       FROM processing_jobs pj
       INNER JOIN videos v ON v.id = pj.video_id
       WHERE
@@ -95,6 +97,7 @@ export async function claimProcessingJob(input: ClaimJobInput): Promise<ClaimJob
       workerId: input.workerId,
       lockToken,
       attempt: nextAttempt,
+      originalKey: job.original_key,
     };
   });
 }

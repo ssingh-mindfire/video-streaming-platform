@@ -2,7 +2,7 @@ import type { Channel, ConsumeMessage } from 'amqplib';
 import { logger } from '../config/logger.js';
 import { QUEUE_NAME } from '../config/rabbitmq.js';
 import { claimProcessingJob } from '../repository/job-repository.js';
-import { startJobHeartbeat } from '../services/job-heartbeat-service.js';
+import { processClaimedJob } from '../services/job-orchestrator.js';
 
 export interface VideoProcessingMessage {
   jobId: string;
@@ -66,12 +66,6 @@ export async function startVideoProcessingConsumer(
           return;
         }
 
-        const heartbeat = startJobHeartbeat({
-          jobId: claimedJob.jobId,
-          workerId: claimedJob.workerId,
-          lockToken: claimedJob.lockToken,
-        });
-
         channel.ack(message);
 
         logger.info(
@@ -81,9 +75,17 @@ export async function startVideoProcessingConsumer(
           'Processing job successfully claimed',
         );
 
-        heartbeat.stop();
-
         // Next step: pass claimedJob to the processing orchestrator.
+        void processClaimedJob(claimedJob).catch((error) => {
+          logger.error(
+            {
+              err: error,
+              jobId: claimedJob.jobId,
+              videoId: claimedJob.videoId,
+            },
+            'Unexpected error while orchestrating processing job',
+          );
+        });
       } catch (error) {
         logger.error({ err: error, ...payload }, 'Failed to claim processing job');
 

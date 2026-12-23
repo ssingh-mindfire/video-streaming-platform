@@ -14,3 +14,11 @@ const adapter = new PrismaPg({
 export const prisma = new PrismaClient({ adapter });
 
 export { PrismaClient };
+export {
+  ProcessingStatus,
+  ProcessingStage,
+  ProcessingAttemptStatus,
+  VideoStatus,
+  UserRole,
+  RenditionType,
+} from './generated/prisma/enums.js';

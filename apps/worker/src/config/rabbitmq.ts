@@ -1,6 +1,8 @@
 import amqp, { type Channel, type ChannelModel } from 'amqplib';
 
-const QUEUE_NAME = 'video.processing';
+export const QUEUE_NAME = 'video.processing';
+export const DLQ_NAME = 'video.processing.dlq';
+
 const PREFETCH_COUNT = 2;
 
 export interface RabbitMQConnection {
@@ -20,20 +22,24 @@ export async function createRabbitMQConnection(): Promise<RabbitMQConnection> {
   try {
     const channel = await connection.createChannel();
 
+    // Dead-letter queue must exist before the main queue.
+    await channel.assertQueue(DLQ_NAME, {
+      durable: true,
+    });
+
     await channel.assertQueue(QUEUE_NAME, {
       durable: true,
+      arguments: {
+        'x-dead-letter-exchange': '',
+        'x-dead-letter-routing-key': DLQ_NAME,
+      },
     });
 
     await channel.prefetch(PREFETCH_COUNT);
 
-    return {
-      connection,
-      channel,
-    };
+    return { connection, channel };
   } catch (error) {
     await connection.close();
     throw error;
   }
 }
-
-export { QUEUE_NAME };

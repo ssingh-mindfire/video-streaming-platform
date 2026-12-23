@@ -1,4 +1,6 @@
+import { validate as isUUID } from 'uuid';
 import type { Channel, ConsumeMessage } from 'amqplib';
+
 import { logger } from '../config/logger.js';
 import { QUEUE_NAME } from '../config/rabbitmq.js';
 import { claimProcessingJob } from '../repository/job-repository.js';
@@ -19,7 +21,9 @@ function parseMessage(message: ConsumeMessage): VideoProcessingMessage | null {
       !('jobId' in payload) ||
       !('videoId' in payload) ||
       typeof payload.jobId !== 'string' ||
-      typeof payload.videoId !== 'string'
+      typeof payload.videoId !== 'string' ||
+      !isUUID(payload.jobId) ||
+      !isUUID(payload.videoId)
     ) {
       return null;
     }
@@ -48,7 +52,11 @@ export async function startVideoProcessingConsumer(
       const payload = parseMessage(message);
 
       if (!payload) {
-        logger.warn('Received invalid video processing message');
+        logger.error(
+          { message: message.content.toString() },
+          'Invalid message. Routing to dead-letter queue',
+        );
+
         channel.nack(message, false, false);
         return;
       }
@@ -60,22 +68,15 @@ export async function startVideoProcessingConsumer(
         });
 
         if (!claimedJob) {
-          logger.info({ ...payload }, 'Job already claimed or not eligible for processing');
-
+          logger.info(payload, 'Job already claimed or not eligible for processing');
           channel.ack(message);
           return;
         }
 
         channel.ack(message);
 
-        logger.info(
-          {
-            ...claimedJob,
-          },
-          'Processing job successfully claimed',
-        );
+        logger.info({ ...claimedJob }, 'Processing job successfully claimed');
 
-        // Next step: pass claimedJob to the processing orchestrator.
         void processClaimedJob(claimedJob).catch((error) => {
           logger.error(
             {
@@ -87,15 +88,15 @@ export async function startVideoProcessingConsumer(
           );
         });
       } catch (error) {
-        logger.error({ err: error, ...payload }, 'Failed to claim processing job');
+        logger.error(
+          { err: error, ...payload },
+          'Failed to claim processing job. Requeuing message',
+        );
 
-        // Requeue because the database operation failed.
         channel.nack(message, false, true);
       }
     },
-    {
-      noAck: false,
-    },
+    { noAck: false },
   );
 
   logger.info(`Listening for messages on queue: ${QUEUE_NAME}`);

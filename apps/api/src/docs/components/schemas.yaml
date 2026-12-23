@@ -1,0 +1,281 @@
+CreateVideoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - title
+    - originalName
+    - mimeType
+    - sizeBytes
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Leading and trailing whitespace is trimmed before validation.
+      example: Sample2
+    originalName:
+      type: string
+      minLength: 1
+      maxLength: 250
+      description: Leading and trailing whitespace is trimmed before validation.
+      example: Sample_200_1080.mp4
+    mimeType:
+      type: string
+      enum:
+        - video/mp4
+        - video/webm
+        - video/quicktime
+        - video/x-matroska
+      example: video/mp4
+    sizeBytes:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9007199254740991
+      description: Original file size in bytes.
+      example: 211751049
+
+VideoStatus:
+  type: string
+  enum:
+    - UPLOADING
+    - UPLOADED
+    - QUEUED
+    - PROCESSING
+    - COMPLETE
+    - FAILED
+    - DELETING
+    - DELETED
+
+User:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      example: Vickey
+    email:
+      type: string
+      format: email
+    role:
+      type: string
+      enum:
+        - USER
+        - ADMIN
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+
+VideoSummary:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type: string
+      example: Sample2
+    originalName:
+      type: string
+      example: Sample_200_1080.mp4
+    status:
+      $ref: '#/VideoStatus'
+    createdAt:
+      type: string
+      format: date-time
+    sizeBytes:
+      type: string
+      description: BigInt serialized as a string.
+      example: '211751049'
+
+Video:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type: string
+      example: Sample2
+    originalName:
+      type: string
+      example: Sample_200_1080.mp4
+    mimeType:
+      type: string
+      example: video/mp4
+    sizeBytes:
+      type: string
+      description: BigInt serialized as a string.
+      example: '211751049'
+    durationSeconds:
+      type: number
+      nullable: true
+      example: null
+    width:
+      type: integer
+      nullable: true
+      example: null
+    height:
+      type: integer
+      nullable: true
+      example: null
+    status:
+      $ref: '#/VideoStatus'
+    errorMessage:
+      type: string
+      nullable: true
+    thumbnailKey:
+      type: string
+      nullable: true
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+
+VideoDetail:
+  allOf:
+    - $ref: '#/Video'
+    - type: object
+      properties:
+        originalKey:
+          type: string
+          example: original/94491d16-5507-431f-9f68-9b61770d1d8e
+        hlsMasterKey:
+          type: string
+          nullable: true
+        userId:
+          type: string
+          format: uuid
+
+UploadUrlData:
+  type: object
+  properties:
+    videoId:
+      type: string
+      format: uuid
+    uploadUrl:
+      type: string
+      format: uri
+      description: Presigned object-storage URL.
+    expiresIn:
+      type: integer
+      example: 900
+    objectKey:
+      type: string
+      example: original/94491d16-5507-431f-9f68-9b61770d1d8e
+    method:
+      type: string
+      enum:
+        - PUT
+      example: PUT
+    headers:
+      type: object
+      properties:
+        Content-Type:
+          type: string
+          example: video/mp4
+
+RetryVideoData:
+  type: object
+  properties:
+    videoId:
+      type: string
+      format: uuid
+    jobId:
+      type: string
+      format: uuid
+    runNumber:
+      type: integer
+      example: 2
+    status:
+      type: string
+      enum:
+        - QUEUED
+      example: QUEUED
+
+ValidationErrorDetail:
+  type: object
+  properties:
+    field:
+      type: string
+      example: id
+    message:
+      type: string
+      example: Invalid UUID
+
+ErrorResponse:
+  type: object
+  required:
+    - success
+    - error
+  properties:
+    success:
+      type: boolean
+      example: false
+    error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Request validation failed
+        details:
+          type: array
+          items:
+            $ref: '#/ValidationErrorDetail'
+
+RegisterRequest:
+  type: object
+  required:
+    - name
+    - email
+    - password
+  properties:
+    name:
+      type: string
+      minLength: 2
+      maxLength: 100
+      description: User's name. Leading and trailing whitespace is trimmed.
+      example: Subesh Singh
+    email:
+      type: string
+      format: email
+      description: Email is trimmed and converted to lowercase.
+      example: subesh@example.com
+    password:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 128
+      description: Password must contain at least 12 characters.
+      example: StrongPassword123!
+
+LoginRequest:
+  type: object
+  required:
+    - email
+    - password
+  properties:
+    email:
+      type: string
+      format: email
+      description: Email is trimmed and converted to lowercase.
+      example: subesh@example.com
+    password:
+      type: string
+      format: password
+      minLength: 1
+      description: User account password.
+      example: StrongPassword123!

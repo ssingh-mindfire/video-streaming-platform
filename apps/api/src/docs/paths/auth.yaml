@@ -1,0 +1,322 @@
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      description: Creates a user account. Passwords are securely hashed before storage.
+      operationId: registerUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/RegisterRequest'
+            example:
+              name: Subesh Singh
+              email: subesh@example.com
+              password: StrongPassword123!
+      responses:
+        '201':
+          description: Account registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Account registered successfully
+                  data:
+                    $ref: '../components/schemas.yaml#/User'
+              example:
+                success: true
+                message: Account registered successfully
+                data:
+                  id: 63fef687-29b2-4ca9-8699-8671c09c540f
+                  name: Subesh Singh
+                  email: subesh@example.com
+                  role: USER
+                  createdAt: '2026-12-23T10:00:00.000Z'
+                  updatedAt: '2026-12-23T10:00:00.000Z'
+        '400':
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  details:
+                    - field: password
+                      message: Password must contain at least 12 characters
+        '409':
+          description: An account with this email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: EMAIL_ALREADY_EXISTS
+                  message: An account with this email already exists
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Log in
+      description: |
+        Authenticates a user and returns a JWT access token.
+        A refresh token is issued in an HttpOnly cookie.
+      operationId: loginUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/LoginRequest'
+            example:
+              email: subesh@example.com
+              password: StrongPassword123!
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh token cookie.
+              schema:
+                type: string
+              example: refreshToken=opaque-refresh-token; Path=/api/auth; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Login successful
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '../components/schemas.yaml#/User'
+                      accessToken:
+                        type: string
+                        description: JWT access token.
+                      expiresIn:
+                        type: integer
+                        example: 900
+                      tokenType:
+                        type: string
+                        enum:
+                          - Bearer
+                        example: Bearer
+              example:
+                success: true
+                message: Login successful
+                data:
+                  user:
+                    id: 63fef687-29b2-4ca9-8699-8671c09c540f
+                    name: Subesh Singh
+                    email: subesh@example.com
+                    role: USER
+                    createdAt: '2026-12-23T10:00:00.000Z'
+                    updatedAt: '2026-12-23T10:00:00.000Z'
+                  accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example
+                  expiresIn: 900
+                  tokenType: Bearer
+        '400':
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid email or password
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh access token
+      description: |
+        Uses the refresh token stored in the HttpOnly cookie to issue
+        a new access token and rotate the refresh token.
+
+        The previous refresh token is revoked. Reuse of a revoked token
+        triggers refresh-token family revocation.
+      operationId: refreshSession
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Token refreshed successfully
+          headers:
+            Set-Cookie:
+              description: Rotated HttpOnly refresh token cookie.
+              schema:
+                type: string
+              example: refreshToken=new-opaque-refresh-token; Path=/api/auth; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Token refreshed successfully
+                  data:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                      expiresIn:
+                        type: integer
+                        example: 900
+                      tokenType:
+                        type: string
+                        enum:
+                          - Bearer
+                        example: Bearer
+              example:
+                success: true
+                message: Token refreshed successfully
+                data:
+                  accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.new-example
+                  expiresIn: 900
+                  tokenType: Bearer
+        '401':
+          description: Refresh token is missing, invalid, expired or reused
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                missingToken:
+                  summary: Refresh token is missing
+                  value:
+                    success: false
+                    error:
+                      code: REFRESH_TOKEN_REQUIRED
+                      message: Refresh token is required
+                invalidToken:
+                  summary: Invalid refresh token
+                  value:
+                    success: false
+                    error:
+                      code: INVALID_REFRESH_TOKEN
+                      message: Invalid refresh token
+                expiredToken:
+                  summary: Refresh token expired
+                  value:
+                    success: false
+                    error:
+                      code: REFRESH_TOKEN_EXPIRED
+                      message: Refresh token has expired. Please log in again.
+                reusedToken:
+                  summary: Refresh token reuse detected
+                  value:
+                    success: false
+                    error:
+                      code: REFRESH_TOKEN_REUSE_DETECTED
+                      message: Refresh token reuse detected. Please log in again.
+                missingUser:
+                  summary: User account not found
+                  value:
+                    success: false
+                    error:
+                      code: USER_NOT_FOUND
+                      message: User account not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Log out
+      description: |
+        Revokes the refresh token if a valid refresh token cookie is present
+        and clears the refresh token cookie.
+
+        This endpoint does not require a bearer access token.
+      operationId: logoutUser
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Logout successful
+          headers:
+            Set-Cookie:
+              description: Clears the refresh token cookie.
+              schema:
+                type: string
+              example: refreshToken=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Logout successful
+                  data:
+                    nullable: true
+                    example: null
+              example:
+                success: true
+                message: Logout successful
+                data: null
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  responses:
+    InternalServerError:
+      description: An unexpected server error occurred
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: INTERNAL_SERVER_ERROR
+              message: An unexpected error occurred

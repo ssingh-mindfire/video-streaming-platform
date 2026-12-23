@@ -1,0 +1,134 @@
+openapi: 3.0.3
+
+info:
+  title: Video Streaming Platform API
+  version: 1.0.0
+  description: |
+    API documentation for the Video Streaming and Media Processing Platform.
+
+    Supports:
+    - User registration and authentication
+    - JWT access and refresh token management
+    - Video uploads using presigned object-storage URLs
+    - Video listing and upload completion
+    - Asynchronous video processing and HLS streaming
+    - Failed video processing retry
+
+servers:
+  - url: http://localhost:4000/api
+    description: Local development server
+
+tags:
+  - name: Health
+    description: API health checks
+  - name: Authentication
+    description: User registration, login, refresh and logout
+  - name: Videos
+    description: Video upload and management
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Check API health
+      description: Checks whether the API process is running.
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: video-streaming-api
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: '2026-12-23T22:26:05.609Z'
+              example:
+                status: ok
+                service: video-streaming-api
+                timestamp: '2026-12-23T22:26:05.609Z'
+
+  /auth/register:
+    $ref: './paths/auth.yaml#/paths/~1auth~1register'
+
+  /auth/login:
+    $ref: './paths/auth.yaml#/paths/~1auth~1login'
+
+  /auth/refresh:
+    $ref: './paths/auth.yaml#/paths/~1auth~1refresh'
+
+  /auth/logout:
+    $ref: './paths/auth.yaml#/paths/~1auth~1logout'
+
+  /videos:
+    $ref: './paths/videos.yaml#/paths/~1videos'
+
+  /videos/{id}/upload-url:
+    $ref: './paths/videos.yaml#/paths/~1videos~1{id}~1upload-url'
+
+  /videos/{id}/complete:
+    $ref: './paths/videos.yaml#/paths/~1videos~1{id}~1complete'
+
+  /videos/{id}/retry:
+    $ref: './paths/videos.yaml#/paths/~1videos~1{id}~1retry'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token. Expires after 900 seconds.
+
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: HttpOnly refresh token cookie.
+
+  schemas:
+    CreateVideoRequest:
+      $ref: './components/schemas.yaml#/CreateVideoRequest'
+
+    VideoStatus:
+      $ref: './components/schemas.yaml#/VideoStatus'
+
+    User:
+      $ref: './components/schemas.yaml#/User'
+
+    VideoSummary:
+      $ref: './components/schemas.yaml#/VideoSummary'
+
+    Video:
+      $ref: './components/schemas.yaml#/Video'
+
+    VideoDetail:
+      $ref: './components/schemas.yaml#/VideoDetail'
+
+    UploadUrlData:
+      $ref: './components/schemas.yaml#/UploadUrlData'
+
+    RetryVideoData:
+      $ref: './components/schemas.yaml#/RetryVideoData'
+
+    ValidationErrorDetail:
+      $ref: './components/schemas.yaml#/ValidationErrorDetail'
+
+    ErrorResponse:
+      $ref: './components/schemas.yaml#/ErrorResponse'
+
+    RegisterRequest:
+      $ref: './components/schemas.yaml#/RegisterRequest'
+
+    LoginRequest:
+      $ref: './components/schemas.yaml#/LoginRequest'

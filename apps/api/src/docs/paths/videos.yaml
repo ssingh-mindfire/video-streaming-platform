@@ -1,0 +1,454 @@
+paths:
+  /videos:
+    post:
+      tags:
+        - Videos
+      summary: Create a video
+      description: |
+        Creates a video record with UPLOADING status.
+        The original file is uploaded separately using a presigned URL.
+      operationId: createVideo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/CreateVideoRequest'
+            example:
+              title: Sample2
+              originalName: Sample_200_1080.mp4
+              mimeType: video/mp4
+              sizeBytes: 211751049
+      responses:
+        '201':
+          description: Video created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Video created successfully
+                  data:
+                    $ref: '../components/schemas.yaml#/VideoSummary'
+        '400':
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: 'Request validation failed'
+                  details:
+                    - field: title
+                      message: 'Too small: expected string to have at least 1 character'
+
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                missingToken:
+                  summary: Missing access token
+                  value:
+                    success: false
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication required
+                invalidToken:
+                  summary: Invalid or expired access token
+                  value:
+                    success: false
+                    error:
+                      code: INVALID_ACCESS_TOKEN
+                      message: Invalid or expired access token
+
+    get:
+      tags:
+        - Videos
+      summary: List videos
+      description: |
+        Returns videos belonging to the authenticated user.
+        Administrators can retrieve videos belonging to all users.
+
+        Results are ordered by creation date, newest first.
+      operationId: listVideos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Videos fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Videos fetched successfully
+                  data:
+                    type: array
+                    items:
+                      $ref: '../components/schemas.yaml#/Video'
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                missingToken:
+                  value:
+                    success: false
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication required
+                invalidToken:
+                  value:
+                    success: false
+                    error:
+                      code: INVALID_ACCESS_TOKEN
+                      message: Invalid or expired access token
+
+  /videos/{id}/upload-url:
+    post:
+      tags:
+        - Videos
+      summary: Generate video upload URL
+      description: |
+        Generates a presigned PUT URL for uploading the original video
+        directly to object storage.
+
+        The URL expires after 900 seconds.
+        The video must be in UPLOADING status.
+      operationId: createVideoUploadUrl
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the video.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Upload URL generated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Upload URL generated successfully
+                  data:
+                    $ref: '../components/schemas.yaml#/UploadUrlData'
+        '400':
+          description: Invalid video UUID
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  details:
+                    - field: id
+                      message: Invalid UUID
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: INVALID_ACCESS_TOKEN
+                  message: Invalid or expired access token
+        '404':
+          description: Video not found or does not belong to the authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VIDEO_NOT_FOUND
+                  message: Video not found
+        '409':
+          description: Video is not available for upload
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VIDEO_NOT_AVAILABLE_FOR_UPLOAD
+                  message: Video is not available for upload
+
+  /videos/{id}/complete:
+    post:
+      tags:
+        - Videos
+      summary: Complete video upload
+      description: |
+        Verifies the uploaded object in storage and queues video processing.
+
+        Verification includes:
+        - Object existence
+        - Uploaded file size
+        - Uploaded content type
+
+        If the video has already been queued, is processing, completed
+        or failed, the existing video is returned without creating
+        another initial processing job.
+      operationId: completeVideoUpload
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the video.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Video upload completed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Video upload completed successfully
+                  data:
+                    $ref: '../components/schemas.yaml#/VideoDetail'
+        '400':
+          description: Invalid video UUID
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  details:
+                    - field: id
+                      message: Invalid UUID
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: INVALID_ACCESS_TOKEN
+                  message: Invalid or expired access token
+        '404':
+          description: Video not found or does not belong to the authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VIDEO_NOT_FOUND
+                  message: Video not found
+        '409':
+          description: Uploaded object not found or video cannot be completed
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                uploadedObjectNotFound:
+                  summary: Uploaded object does not exist
+                  value:
+                    success: false
+                    error:
+                      code: UPLOADED_OBJECT_NOT_FOUND
+                      message: Uploaded object not found
+                completionFailed:
+                  summary: Video completion failed
+                  value:
+                    success: false
+                    error:
+                      code: VIDEO_COMPLETION_FAILED
+                      message: Video completion failed
+                notAvailable:
+                  summary: Video cannot be completed
+                  value:
+                    success: false
+                    error:
+                      code: VIDEO_NOT_AVAILABLE_FOR_COMPLETION
+                      message: Video is not available for completion
+        '422':
+          description: Uploaded object metadata validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                sizeUnavailable:
+                  summary: Uploaded object size unavailable
+                  value:
+                    success: false
+                    error:
+                      code: UPLOADED_OBJECT_SIZE_UNAVAILABLE
+                      message: Uploaded object size is unavailable
+                sizeMismatch:
+                  summary: Uploaded file size mismatch
+                  value:
+                    success: false
+                    error:
+                      code: UPLOADED_OBJECT_SIZE_MISMATCH
+                      message: Uploaded file size does not match
+                contentTypeMismatch:
+                  summary: Uploaded content type mismatch
+                  value:
+                    success: false
+                    error:
+                      code: UPLOADED_OBJECT_CONTENT_TYPE_MISMATCH
+                      message: Uploaded file content type does not match
+
+  /videos/{id}/retry:
+    post:
+      tags:
+        - Videos
+      summary: Retry failed video processing
+      description: |
+        Creates a new processing job for a failed video.
+
+        Authorization:
+        - USER can retry their own failed videos.
+        - ADMIN can retry failed videos belonging to any user.
+
+        The previous processing job and attempt history are preserved.
+        A new processing run is created and the video is moved to QUEUED.
+      operationId: retryVideoProcessing
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the video to retry.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Video retry scheduled successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Video retry scheduled successfully
+                  data:
+                    $ref: '../components/schemas.yaml#/RetryVideoData'
+        '400':
+          description: Invalid video UUID
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  details:
+                    - field: id
+                      message: Invalid UUID
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                missingToken:
+                  value:
+                    success: false
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication required
+                invalidToken:
+                  value:
+                    success: false
+                    error:
+                      code: INVALID_ACCESS_TOKEN
+                      message: Invalid or expired access token
+        '404':
+          description: Video not found or does not belong to the authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: VIDEO_NOT_FOUND
+                  message: Video not found
+        '409':
+          description: Video cannot be retried
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                videoNotFailed:
+                  summary: Video is not in FAILED status
+                  value:
+                    success: false
+                    error:
+                      code: VIDEO_NOT_FAILED
+                      message: Only failed videos can be retried
+                retryConflict:
+                  summary: Another retry request has already changed the video status
+                  value:
+                    success: false
+                    error:
+                      code: VIDEO_RETRY_CONFLICT
+                      message: Video retry is already in progress

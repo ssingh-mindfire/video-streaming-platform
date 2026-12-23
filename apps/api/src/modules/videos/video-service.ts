@@ -119,3 +119,11 @@ export async function completeVideoUpload(videoId: string, userId: string) {
     'VIDEO_NOT_AVAILABLE_FOR_COMPLETION',
   );
 }
+
+export async function listVideos(userId: string, role: string) {
+  return videoRepository.list(userId, role);
+}
+
+export async function retryVideo(videoId: string, userId: string, role: string) {
+  return videoRepository.retryFailedVideo(videoId, userId, role);
+}

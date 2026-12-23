@@ -1,4 +1,5 @@
 import { prisma } from '../../config/database.js';
+import { AppError } from '../../errors/app-error.js';
 
 import type { CreateVideoInput } from './video-validation.js';
 
@@ -129,6 +130,101 @@ export const videoRepository = {
           userId,
         },
       });
+    });
+  },
+
+  list(userId: string, role: string) {
+    return prisma.video.findMany({
+      where: role === 'ADMIN' ? {} : { userId },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      select: {
+        id: true,
+        title: true,
+        originalName: true,
+        mimeType: true,
+        sizeBytes: true,
+        durationSeconds: true,
+        width: true,
+        height: true,
+        status: true,
+        errorMessage: true,
+        thumbnailKey: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  },
+
+  async retryFailedVideo(videoId: string, userId: string, role: string) {
+    return prisma.$transaction(async (tx) => {
+      const video = await tx.video.findFirst({
+        where: {
+          id: videoId,
+          ...(role === 'ADMIN' ? {} : { userId }),
+        },
+        select: {
+          id: true,
+          status: true,
+        },
+      });
+
+      if (!video) {
+        throw new AppError('Video not found', 404, 'VIDEO_NOT_FOUND');
+      }
+
+      if (video.status !== 'FAILED') {
+        throw new AppError('Only failed videos can be retried', 409, 'VIDEO_NOT_FAILED');
+      }
+
+      // Prevent concurrent retry requests from creating duplicate runs.
+      const updated = await tx.video.updateMany({
+        where: {
+          id: videoId,
+          status: 'FAILED',
+        },
+        data: {
+          status: 'QUEUED',
+          errorMessage: null,
+        },
+      });
+
+      if (updated.count !== 1) {
+        throw new AppError('Video retry is already in progress', 409, 'VIDEO_RETRY_CONFLICT');
+      }
+
+      const latestJob = await tx.processingJob.findFirst({
+        where: { videoId },
+        orderBy: { runNumber: 'desc' },
+        select: { runNumber: true },
+      });
+
+      const job = await tx.processingJob.create({
+        data: {
+          videoId,
+          runNumber: (latestJob?.runNumber ?? 0) + 1,
+          status: 'PENDING',
+        },
+      });
+
+      await tx.outboxEvent.create({
+        data: {
+          aggregateId: videoId,
+          eventType: 'VIDEO_PROCESSING_REQUESTED',
+          payload: {
+            videoId,
+            jobId: job.id,
+          },
+        },
+      });
+
+      return {
+        videoId,
+        jobId: job.id,
+        runNumber: job.runNumber,
+        status: 'QUEUED' as const,
+      };
     });
   },
 };

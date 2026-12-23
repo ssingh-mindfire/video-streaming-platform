@@ -1,13 +1,21 @@
 import { spawn } from 'node:child_process';
 
-export function getTargetResolutions(sourceHeight: number): number[] {
-  const supportedResolutions = [1080, 720, 480, 360];
+const SUPPORTED_RESOLUTIONS = [1080, 720, 480, 360];
 
+export function getTargetResolutions(sourceHeight: number): number[] {
   if (!Number.isInteger(sourceHeight) || sourceHeight <= 0) {
-    throw new Error('Invalid source video height');
+    throw new Error('Source video height must be a positive integer');
   }
 
-  return supportedResolutions.filter((height) => height <= sourceHeight);
+  const resolutions = SUPPORTED_RESOLUTIONS.filter((resolution) => resolution <= sourceHeight);
+
+  // For videos below our lowest supported resolution,
+  // generate one rendition at the source's native height.
+  if (resolutions.length === 0) {
+    return [sourceHeight];
+  }
+
+  return resolutions;
 }
 
 export async function transcodeVideo(

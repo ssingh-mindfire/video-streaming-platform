@@ -11,6 +11,11 @@ import { getTargetResolutions, transcodeVideo } from './pipeline/transcoding-ser
 import { join } from 'node:path';
 import { createMasterPlaylist, generateHls, type HlsRendition } from './pipeline/hls-service.js';
 import { validateMasterPlaylist, validateMp4Output } from './pipeline/output-validation-service.js';
+import { uploadObject, uploadDirectory } from './storage-service.js';
+
+import { stat } from 'node:fs/promises';
+import { completeProcessingJob } from '../repository/job-completion-repository.js';
+import type { CompleteProcessingJobInput } from '../repository/job-completion-repository.js';
 
 class JobOwnershipLostError extends Error {
   constructor(jobId: string) {
@@ -33,7 +38,67 @@ interface PipelineResult {
   metadata: Awaited<ReturnType<typeof extractVideoMetadata>>;
   thumbnailPath: string;
   masterPlaylistPath: string;
+  hlsDirectory: string;
   renditions: PipelineRendition[];
+}
+
+async function uploadProcessedOutputs(
+  job: ClaimJob,
+  result: PipelineResult,
+  signal: AbortSignal,
+): Promise<CompleteProcessingJobInput> {
+  const prefix = `videos/${job.videoId}`;
+
+  const thumbnailKey = `${prefix}/thumbnail.jpg`;
+  const masterPlaylistKey = `${prefix}/hls/master.m3u8`;
+
+  // Upload thumbnail.
+  await uploadObject({
+    key: thumbnailKey,
+    filePath: result.thumbnailPath,
+    contentType: 'image/jpeg',
+    signal,
+  });
+
+  // Upload MP4 renditions.
+  for (const rendition of result.renditions) {
+    await uploadObject({
+      key: `${prefix}/renditions/${rendition.resolution}.mp4`,
+      filePath: rendition.mp4Path,
+      contentType: 'video/mp4',
+      signal,
+    });
+  }
+
+  // Upload complete HLS directory.
+  await uploadDirectory(result.hlsDirectory, `${prefix}/hls`, signal);
+
+  const renditions = await Promise.all(
+    result.renditions.map(async (rendition) => {
+      const mp4Stats = await stat(rendition.mp4Path);
+      const hlsStats = await stat(rendition.hlsPlaylistPath);
+
+      return {
+        resolution: rendition.resolution,
+        mp4Key: `${prefix}/renditions/${rendition.resolution}.mp4`,
+        mp4SizeBytes: BigInt(mp4Stats.size),
+        hlsKey: `${prefix}/hls/${rendition.resolution}/index.m3u8`,
+        hlsSizeBytes: BigInt(hlsStats.size),
+      };
+    }),
+  );
+
+  return {
+    job,
+    metadata: {
+      durationSeconds: result.metadata.durationSeconds,
+      width: result.metadata.width,
+      height: result.metadata.height,
+    },
+    thumbnailKey,
+    masterPlaylistKey,
+    renditions,
+  };
 }
 
 async function executeVideoProcessingPipeline(
@@ -214,6 +279,7 @@ async function executeVideoProcessingPipeline(
     metadata,
     thumbnailPath: workspace.thumbnailPath,
     masterPlaylistPath,
+    hlsDirectory: workspace.hlsDir,
     renditions: pipelineRenditions,
   };
 }
@@ -274,6 +340,34 @@ export async function processClaimedJob(job: ClaimJob): Promise<void> {
             masterPlaylistPath: pipelineResult.masterPlaylistPath,
           },
           'Video processing pipeline completed successfully',
+        );
+
+        const completionInput = await uploadProcessedOutputs(
+          job,
+          pipelineResult,
+          abortController.signal,
+        );
+
+        logger.info({ jobId: job.jobId }, 'Processed video outputs uploaded successfully');
+
+        const completionResult = await completeProcessingJob(completionInput);
+
+        if (completionResult.status === 'OWNERSHIP_LOST') {
+          logger.warn(
+            { jobId: job.jobId },
+            'Could not finalize job because worker ownership was lost',
+          );
+
+          return;
+        }
+
+        logger.info(
+          {
+            jobId: job.jobId,
+            videoId: job.videoId,
+            renditionCount: completionInput.renditions.length,
+          },
+          'Video processing completed and database records finalized',
         );
       })(),
 

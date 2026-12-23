@@ -3,6 +3,7 @@ import { prisma } from '@video-platform/database';
 import { logger } from './config/logger.js';
 import { createRabbitMQConnection } from './config/rabbitmq.js';
 import { startVideoProcessingConsumer } from './consumers/video-processing-consumer.js';
+import { recoverExpiredProcessingJobs } from './repository/job-recovery-repository.js';
 
 import { randomUUID } from 'node:crypto';
 
@@ -15,6 +16,11 @@ async function startWorker(): Promise<void> {
   try {
     await prisma.$connect();
     logger.info('Worker connected to PostgreSQL');
+
+    // Recover jobs left in PROCESSING after a worker crash or restart.
+    const recoveredJobs = await recoverExpiredProcessingJobs();
+
+    logger.info({ recoveredJobs }, 'Expired processing jobs recovery completed');
 
     rabbitmq = await createRabbitMQConnection();
     logger.info('Worker connected to RabbitMQ');

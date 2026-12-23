@@ -71,6 +71,9 @@ model Video {
   status          VideoStatus @default(UPLOADING)
   errorMessage    String?     @map("error_message")
 
+  thumbnailKey String? @map("thumbnail_key")
+  hlsMasterKey String? @map("hls_master_key")
+
   renditions VideoRendition[]
   jobs       ProcessingJob[]
 

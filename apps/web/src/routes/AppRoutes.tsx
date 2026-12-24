@@ -1,16 +1,21 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import Login from '../pages/auth/login/Login';
+import Register from '../pages/auth/register/Register';
+
+import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
 
-      {/* Authentication pages will be implemented next. */}
-      <Route path="/login" element={<div>Login page coming soon</div>} />
-      <Route path="/register" element={<div>Register page coming soon</div>} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/dashboard" element={<div>Dashboard coming soon</div>} />
+      </Route>
 
-      {/* Protected application routes will be added with authentication. */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }

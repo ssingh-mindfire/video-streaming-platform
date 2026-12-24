@@ -1,10 +1,15 @@
 import type { Request, Response } from 'express';
 
 import { loginSchema, registerSchema } from './auth-validation.js';
-import { loginUser, logoutUser, registerUser } from './auth-service.js';
 import { AppError } from '../../errors/app-error.js';
 import { REFRESH_COOKIE_NAME, refreshCookieOptions } from '../../config/cookie.js';
-import { refreshSession } from './auth-service.js';
+import {
+  getCurrentUser,
+  loginUser,
+  logoutUser,
+  refreshSession,
+  registerUser,
+} from './auth-service.js';
 
 export async function registerController(req: Request, res: Response) {
   const input = registerSchema.parse(req.body);
@@ -63,4 +68,14 @@ export async function logoutController(req: Request, res: Response) {
   res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
 
   return res.ok(null, 'Logout successful');
+}
+
+export async function getCurrentUserController(req: Request, res: Response) {
+  if (!req.user) {
+    throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  }
+
+  const user = await getCurrentUser(req.user.id);
+
+  return res.ok(user, 'User profile fetched successfully');
 }

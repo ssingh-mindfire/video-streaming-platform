@@ -70,6 +70,9 @@ paths:
   /auth/logout:
     $ref: './paths/auth.yaml#/paths/~1auth~1logout'
 
+  /auth/me:
+    $ref: './paths/auth.yaml#/paths/~1auth~1me'
+
   /videos:
     $ref: './paths/videos.yaml#/paths/~1videos'
 

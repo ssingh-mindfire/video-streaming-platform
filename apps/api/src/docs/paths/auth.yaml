@@ -307,6 +307,61 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /auth/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get current authenticated user
+      description: |
+        Returns the profile of the currently authenticated user.
+        Requires a valid JWT access token.
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - message
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: User retrieved successfully
+                  data:
+                    $ref: '../components/schemas.yaml#/User'
+        '401':
+          description: Authentication failed or user account not found
+          content:
+            application/json:
+              schema:
+                $ref: '../components/schemas.yaml#/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: Missing or invalid access token
+                  value:
+                    success: false
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication required
+                userNotFound:
+                  summary: User account not found
+                  value:
+                    success: false
+                    error:
+                      code: USER_NOT_FOUND
+                      message: User account not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
 components:
   responses:
     InternalServerError:

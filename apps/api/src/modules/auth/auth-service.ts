@@ -155,3 +155,13 @@ export async function logoutUser(refreshToken: string): Promise<void> {
 
   await revokeRefreshToken(tokenHash);
 }
+
+export async function getCurrentUser(userId: string) {
+  const user = await findUserById(userId);
+
+  if (!user) {
+    throw new AppError('User account not found', 401, 'USER_NOT_FOUND');
+  }
+
+  return user;
+}

@@ -1,0 +1,36 @@
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+
+  &__card {
+    width: 100%;
+    max-width: 440px;
+    padding: 2.5rem;
+    border-radius: 12px !important;
+  }
+
+  &__header {
+    text-align: center;
+  }
+
+  &__title {
+    font-weight: 700 !important;
+  }
+
+  &__subtitle {
+    margin-top: 8px !important;
+  }
+
+  &__form-footer {
+    text-align: center;
+  }
+
+  @media (max-width: 600px) {
+    &__card {
+      padding: 1.5rem;
+    }
+  }
+}
